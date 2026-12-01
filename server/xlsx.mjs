@@ -28,7 +28,7 @@ function createZip(entries) {
 }
 
 const issued = i => Object.values(i.alloc || {}).reduce((a, b) => a + b, 0);
-const ACTIVITY = { in: 'Stock in', out: 'Issued to location', return: 'Returned to central', edit: 'Edited', delete: 'Deleted', consume: 'Consumed at location', damage: 'Damaged at location', missing: 'Missing at location' };
+const ACTIVITY = { in: 'Stock in', out: 'Issued to location', return: 'Returned to central', edit: 'Edited', delete: 'Deleted', consume: 'Consumed at location', damage: 'Damaged at location', missing: 'Missing at location', found: 'Found and returned to location', repaired: 'Repaired and returned to location', 'consume-undo': 'Consumption undone' };
 
 /** Same four worksheets and columns as the original export. */
 export function buildWorkbook(state) {

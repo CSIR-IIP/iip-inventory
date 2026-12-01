@@ -67,6 +67,7 @@ export function createHandler({ getServices }) {
     ['POST', /^\/api\/issue$/, 'stock', async ({ user, req }) => [200, await s.store.issue(await readJson(req, JSON_BODY_LIMIT), user)]],
     ['POST', /^\/api\/return$/, 'stock', async ({ user, req }) => [200, await s.store.roomAction({ ...(await readJson(req, JSON_BODY_LIMIT)), action: 'return' }, user)]],
     ['POST', /^\/api\/room-action$/, 'stock', async ({ user, req }) => [200, await s.store.roomAction(await readJson(req, JSON_BODY_LIMIT), user)]],
+    ['POST', /^\/api\/room-restore$/, 'stock', async ({ user, req }) => [200, await s.store.restoreRoomWriteOff(await readJson(req, JSON_BODY_LIMIT), user)]],
     ['PATCH', /^\/api\/room-minimum$/, 'edit', async ({ user, req }) => [200, await s.store.roomMinimum(await readJson(req, JSON_BODY_LIMIT), user)]],
     ['PUT', /^\/api\/items\/[^/]+$/, 'edit', async ({ user, req, path }) => [200, await s.store.updateItem(idFrom(path), await readJson(req, JSON_BODY_LIMIT), user)]],
     ['DELETE', /^\/api\/items\/[^/]+$/, 'delete', async ({ user, path }) => [200, await s.store.deleteItem(idFrom(path), user)]],

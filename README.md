@@ -57,7 +57,7 @@ All routes require `Authorization: Bearer <ID token>` except `GET /api/health` a
 | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id` | manageUsers |
 | `GET /api/state` | view |
 | `GET /api/export` | export |
-| `POST /api/stock-in`, `/api/issue`, `/api/return`, `/api/room-action` | stock |
+| `POST /api/stock-in`, `/api/issue`, `/api/return`, `/api/room-action`, `/api/room-restore` | stock |
 | `POST /api/import` | stock (`mode: "set"` also needs edit) |
 | `PATCH /api/room-minimum` | edit |
 | `PUT /api/items/:id` | edit |
@@ -65,6 +65,8 @@ All routes require `Authorization: Bearer <ID token>` except `GET /api/health` a
 | `POST /api/reset` | reset |
 
 `POST /api/room-action` takes `{ action: "consume" | "damage" | "missing" | "return", itemId, location, qty, date?, note? }`.
+Room actions are recorded in the activity log; returns restore stock to the central store, while consumed, damaged, and missing quantities are written off. Stock categories include Electronics, Appliances, Furniture, Sports, Toiletries, Stationery, and Miscellaneous.
+`POST /api/room-restore` takes `{ sourceLogId, itemId, location, qty, date?, note? }` to return a previously written-off damaged or missing quantity, or undo a consumption, at its original location. Restores cannot exceed the un-restored quantity on that specific record.
 
 ## Local development
 

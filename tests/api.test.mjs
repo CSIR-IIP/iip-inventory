@@ -127,10 +127,27 @@ test('room actions: consume, damage, missing, return and room minimums', async (
   x = await act('missing', 1); assert.equal(item(x.data.state, 'Yoga Mat').alloc.Gym, 6);
   x = await act('return', 3); it = item(x.data.state, 'Yoga Mat'); assert.equal(it.alloc.Gym, 3); assert.equal(it.qty, 6);
   assert.deepEqual(x.data.state.log.slice(-4).map(l => l.type), ['consume', 'damage', 'missing', 'return']);
-  assert.equal((await act('consume', 4)).status, 400);
+  const [consumed, damaged, missing] = x.data.state.log.slice(-4);
+  const restore = (entry, qty) => call('/room-restore', { method: 'POST', token: mgr.token, body: { sourceLogId: entry.id, itemId: id, location: 'Gym', qty, date: '2026-11-12' } });
+  x = await restore(damaged, 1); it = item(x.data.state, 'Yoga Mat');
+  assert.equal(it.alloc.Gym, 4); assert.equal(it.qty, 6);
+  assert.equal(x.data.state.log.find(l => l.id === damaged.id).restoredQty, 1);
+  assert.equal(x.data.state.log.at(-1).type, 'repaired');
+  assert.equal((await restore(damaged, 1)).status, 400);
+  assert.equal((await call('/room-restore', { method: 'POST', token: view.token, body: { sourceLogId: missing.id, itemId: id, location: 'Gym', qty: 1 } })).status, 403);
+  x = await restore(missing, 1); it = item(x.data.state, 'Yoga Mat');
+  assert.equal(it.alloc.Gym, 5); assert.equal(it.qty, 6);
+  assert.equal(x.data.state.log.at(-1).type, 'found');
+  assert.equal(x.data.state.log.find(l => l.id === missing.id).restoredQty, 1);
+  x = await restore(consumed, 1); assert.equal(item(x.data.state, 'Yoga Mat').alloc.Gym, 6);
+  x = await restore(consumed, 1); assert.equal(item(x.data.state, 'Yoga Mat').alloc.Gym, 7);
+  assert.equal(x.data.state.log.find(l => l.id === consumed.id).restoredQty, 2);
+  assert.equal(x.data.state.log.at(-1).type, 'consume-undo');
+  assert.equal((await restore(consumed, 1)).status, 400);
+  assert.equal((await act('consume', 8)).status, 400);
   assert.equal((await act('consume', 1, 'Dining Hall')).status, 400);
   assert.equal((await act('explode', 1)).status, 400);
-  x = await act('consume', 3); assert.ok(!('Gym' in item(x.data.state, 'Yoga Mat').alloc));
+  x = await act('consume', 7); assert.ok(!('Gym' in item(x.data.state, 'Yoga Mat').alloc));
   const m = await call('/room-minimum', { method: 'PATCH', token: mgr.token, body: { itemId: id, location: 'Gym', min: 4 } });
   assert.equal(m.status, 200); assert.deepEqual(item(m.data.state, 'Yoga Mat').roomMin, { Gym: 4 });
   assert.equal((await call('/room-minimum', { method: 'PATCH', token: mgr.token, body: { itemId: id, location: 'Gym', min: -1 } })).status, 400);
@@ -162,6 +179,8 @@ test('concurrent operations never overwrite one another', async () => {
 test('new item, duplicate names, edit, delete and activity retention', async () => {
   let x = await call('/stock-in', { method: 'POST', token: mgr.token, body: { itemId: 'new', name: 'API Test Item', category: 'Stationery', qty: 2, min: 1, unit: 'pcs', date: '2026-11-11', description: 'd' } });
   const it = item(x.data.state, 'API Test Item'); assert.ok(it); assert.equal(it.sample, false);
+  x = await call('/stock-in', { method: 'POST', token: mgr.token, body: { itemId: 'new', name: 'Miscellaneous Test Item', category: 'Miscellaneous', qty: 1, min: 0, date: '2026-11-11' } });
+  assert.equal(item(x.data.state, 'Miscellaneous Test Item').category, 'Miscellaneous');
   assert.equal((await call('/stock-in', { method: 'POST', token: mgr.token, body: { itemId: 'new', name: 'api test ITEM', category: 'Stationery', qty: 2, min: 1, date: '2026-11-11' } })).status, 400);
   assert.equal((await call('/stock-in', { method: 'POST', token: mgr.token, body: { itemId: 'new', name: 'X', category: 'Bogus', qty: 2, min: 1, date: '2026-11-11' } })).status, 400);
   x = await call(`/items/${it.id}`, { method: 'PUT', token: mgr.token, body: { name: 'API Test Item Updated', category: 'Furniture', qty: 9, min: 3, unit: 'boxes', description: 'new' } });

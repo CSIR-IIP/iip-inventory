@@ -11,7 +11,8 @@ const publicItem = (id, d) => ({
 });
 const publicLog = (id, d) => ({
   id, ts: d.ts, date: d.date, type: d.type, item: d.item, itemId: d.itemId, qty: d.qty, loc: d.loc || '', note: d.note || '',
-  actor: d.actor || '', ...(d.actorUid ? { actorUid: d.actorUid } : {}), ...(d.sample ? { sample: true } : {})
+  actor: d.actor || '', ...(d.actorUid ? { actorUid: d.actorUid } : {}), ...(d.sample ? { sample: true } : {}),
+  ...(typeof d.restoredQty === 'number' ? { restoredQty: d.restoredQty } : {}), ...(d.sourceLogId ? { sourceLogId: d.sourceLogId } : {})
 });
 const byCreated = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id);
 
@@ -189,6 +190,38 @@ export function createStore(db) {
     return { state: await getState(), message };
   }
 
+  async function restoreRoomWriteOff(b, actor) {
+    const id = safeId(b.itemId), sourceLogId = safeId(b.sourceLogId), q = whole(b.qty, 1);
+    if (!id || !sourceLogId || q === null || typeof b.location !== 'string') throw new HttpError(400, 'Choose a valid write-off record and quantity.');
+    await requireLocation(b.location);
+    if (b.date !== undefined && b.date !== '' && !validDate(b.date)) throw new HttpError(400, 'Use a valid date.');
+    const date = b.date || today(), note = text(b.note, 140, 'Note');
+    const message = await run(async tx => {
+      const itemRef = items.doc(id), sourceRef = logs.doc(sourceLogId);
+      const [itemSnap, sourceSnap] = await Promise.all([tx.get(itemRef), tx.get(sourceRef)]);
+      if (!itemSnap.exists) throw new HttpError(404, 'Item not found.');
+      if (!sourceSnap.exists) throw new HttpError(404, 'Write-off record not found.');
+      const it = { id, ...itemSnap.data() }, source = sourceSnap.data();
+      if (!['consume', 'damage', 'missing'].includes(source.type) || source.itemId !== id || source.loc !== b.location) {
+        throw new HttpError(400, 'Choose a matching consumed, damaged, or missing item record.');
+      }
+      const restoredQty = Number.isSafeInteger(source.restoredQty) && source.restoredQty >= 0 ? source.restoredQty : 0;
+      const remaining = source.qty - restoredQty;
+      if (q > remaining) throw new HttpError(400, `Only ${Math.max(0, remaining)} ${it.unit} from this record can be restored.`);
+      const alloc = { ...(it.alloc || {}) };
+      alloc[b.location] = (alloc[b.location] || 0) + q;
+      const type = source.type === 'missing' ? 'found' : source.type === 'damage' ? 'repaired' : 'consume-undo';
+      const detail = note || (type === 'found' ? `Found and returned to ${b.location}` : type === 'repaired' ? `Repaired and returned to ${b.location}` : `Consumption undone; returned to ${b.location}`);
+      const entry = logEntry(type, it, q, b.location, detail, date, actor);
+      entry.sourceLogId = sourceLogId;
+      tx.update(itemRef, { alloc });
+      tx.update(sourceRef, { restoredQty: restoredQty + q });
+      tx.create(logs.doc(entry.id), entry);
+      return `Returned ${q} ${it.unit} of ${it.name} to ${b.location}.`;
+    });
+    return { state: await getState(), message };
+  }
+
   async function roomMinimum(b, actor) {
     const id = safeId(b.itemId);
     if (!id) throw new HttpError(404, 'Select an item.');
@@ -306,5 +339,5 @@ export function createStore(db) {
     return { state: await getState() };
   }
 
-  return { ensureSeeded, getState, itemsForPlanning, stockIn, issue, roomAction, roomMinimum, updateItem, deleteItem, applyImport, reset, loadLocations };
+  return { ensureSeeded, getState, itemsForPlanning, stockIn, issue, roomAction, restoreRoomWriteOff, roomMinimum, updateItem, deleteItem, applyImport, reset, loadLocations };
 }

@@ -13,7 +13,7 @@ export const ROLE_PERMISSIONS = {
   manager: ['view', 'export', 'stock', 'edit'],
   viewer: ['view', 'export']
 };
-export const CATS = ['Electronics', 'Appliances', 'Furniture', 'Sports', 'Toiletries', 'Stationery'];
+export const CATS = ['Electronics', 'Appliances', 'Furniture', 'Sports', 'Toiletries', 'Stationery', 'Miscellaneous'];
 export const MAX_QTY = 10_000_000;
 export const TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Kolkata';
 
